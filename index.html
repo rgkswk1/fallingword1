@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영단어 낙하 타자 게임 - 록맨 스타일</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: #0a0a0a;
+    font-family: 'Press Start 2P', cursive;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  #gameBox {
+    position: relative;
+    width: 50vw;
+    height: 70vh;
+    max-width: 500px;
+    max-height: 700px;
+    background: #0033cc;
+    border: 4px solid #00ffff;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #scoreBox, #timerBox {
+    padding: 8px 15px;
+    background: #00008b;
+    border: 2px solid #00ffff;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    color: #00ffff;
+  }
+
+  #scoreBox { top: 10px; left: 10px; position: absolute; }
+  #timerBox { top: 10px; right: 10px; position: absolute; }
+
+  #boundaryLine {
+    position: absolute;
+    top: 55px; /* 경계선 아래 5px */
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: #00ffff;
+  }
+
+  .word {
+    position: absolute;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffff00;
+    user-select: none;
+    text-shadow: 1px 1px 0 #000;
+  }
+
+  #inputArea {
+    position: absolute;
+    bottom: 10px;
+    width: 100%;
+    text-align: center;
+  }
+
+  #wordInput {
+    padding: 10px;
+    font-size: 16px;
+    width: 300px;
+    border: 2px solid #00ffff;
+    border-radius: 6px;
+    background: #00008b;
+    color: #00ffff;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+<div id="gameBox">
+  <div id="scoreBox">Score: 0</div>
+  <div id="timerBox">Time: 30</div>
+  <div id="boundaryLine"></div>
+  <div id="inputArea">
+    <input type="text" id="wordInput" placeholder="타자 입력..." autofocus>
+  </div>
+</div>
+
+<script>
+const gameBox = document.getElementById('gameBox');
+const wordInput = document.getElementById('wordInput');
+const scoreBox = document.getElementById('scoreBox');
+const timerBox = document.getElementById('timerBox');
+
+let score = 0;
+let successCount = 0;
+let activeWords = [];
+let gameTime = 30;
+const boundaryY = 57; // 경계선 아래 5px
+
+let words = [
+  "apple","banana","orange","grape","melon","peach","cherry","mango","lemon","kiwi",
+  "plum","apricot","fig","date","lime","pear","guava","papaya","berry","olive",
+  "coconut","avocado","nectar","almond","cashew","walnut","hazelnut","pistachio","pecan","macadamia",
+  "broccoli","carrot","lettuce","spinach","cabbage","onion","garlic","pepper","tomato","cucumber",
+  "potato","pumpkin","radish","beet","celery","corn","peas","bean","okra","turnip",
+  "shirt","pants","shoes","socks","hat","gloves","scarf","jacket","coat","belt",
+  "table","chair","sofa","bed","desk","lamp","shelf","mirror","rug","stool",
+  "house","apartment","cottage","villa","castle","hut","tent","palace","mansion","shack",
+  "dog","cat","mouse","horse","cow","sheep","goat","pig","chicken","duck",
+  "fish","shark","whale","dolphin","octopus","crab","lobster","seal","penguin","eagle",
+  "car","bus","train","bicycle","motor","plane","ship","boat","subway","tram",
+  "book","pen","pencil","paper","notebook","folder","eraser","ruler","marker","stapler"
+];
+
+// 단어 겹치지 않게
+function getRandomX(width) {
+  const maxAttempts = 50;
+  let x;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    x = Math.random() * (gameBox.clientWidth - width);
+    let overlap = activeWords.some(w => Math.abs(parseFloat(w.element.style.left) - x) < 80);
+    if (!overlap) return x;
+  }
+  return x;
+}
+
+function createWord() {
+  const wordText = words[Math.floor(Math.random() * words.length)];
+  const wordElement = document.createElement('div');
+  wordElement.className = 'word';
+  wordElement.textContent = wordText;
+  wordElement.style.top = boundaryY + 'px';
+  wordElement.style.left = getRandomX(100) + 'px';
+  gameBox.appendChild(wordElement);
+
+  const speed = (successCount < 10) ? 65 : 80; // 초당 px 고정
+  activeWords.push({
+    element: wordElement,
+    text: wordText,
+    y: boundaryY,
+    speed: speed
+  });
+}
+
+function updateWords() {
+  const boxHeight = gameBox.clientHeight;
+  for (let i = activeWords.length - 1; i >= 0; i--) {
+    const w = activeWords[i];
+    w.y += w.speed / 60; // 60fps 기준 이동량
+    w.element.style.top = w.y + 'px';
+    if (w.y > boxHeight - 30) {
+      gameBox.removeChild(w.element);
+      activeWords.splice(i, 1);
+    }
+  }
+  requestAnimationFrame(updateWords);
+}
+
+function startTimer() {
+  const timerInterval = setInterval(() => {
+    gameTime -= 1;
+    timerBox.textContent = `Time: ${gameTime}`;
+    if (gameTime <= 0) {
+      clearInterval(timerInterval);
+      alert(`시간 종료! 최종 점수: ${score}`);
+      location.reload();
+    }
+  }, 1000);
+}
+
+wordInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const input = wordInput.value.trim();
+    for (let i = activeWords.length - 1; i >= 0; i--) {
+      if (activeWords[i].text === input) {
+        score += 1;
+        successCount += 1;
+        scoreBox.textContent = `Score: ${score}`;
+        gameBox.removeChild(activeWords[i].element);
+        activeWords.splice(i, 1);
+        wordInput.value = '';
+        break;
+      }
+    }
+  }
+});
+
+setInterval(createWord, 1000);
+updateWords();
+startTimer();
+</script>
+</body>
+</html>
